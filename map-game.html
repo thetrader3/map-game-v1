@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Map Game — Color the world</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #eaf1f2;
+      --muted: #91a5a9;
+      --panel: #132326;
+      --panel-2: #1a3033;
+      --line: #2b4447;
+      --lime: #c9f36b;
+      --sea: #102124;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0b1719;
+      color: var(--ink);
+      font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+    }
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+    .app { max-width: 1500px; min-height: 100vh; margin: auto; padding: 22px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 14px; background: var(--lime); color: #17201a; font-size: 23px; }
+    h1 { margin: 0; font-size: 21px; letter-spacing: .12em; }
+    .subtitle { color: var(--muted); font-size: 12px; }
+    .connection-pill { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #778587; }
+    .dot.online { background: var(--lime); box-shadow: 0 0 10px #c9f36b88; }
+    main { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; }
+    .sidebar, .map-card { border: 1px solid var(--line); border-radius: 18px; background: var(--panel); }
+    .sidebar { padding: 18px; }
+    .section + .section { margin-top: 21px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .eyebrow { margin: 0 0 10px; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .15em; text-transform: uppercase; }
+    label { display: block; margin: 10px 0 5px; color: #b6c6c7; font-size: 12px; }
+    input, textarea, select {
+      width: 100%; border: 1px solid var(--line); border-radius: 9px; outline: none;
+      background: #0c191b; color: var(--ink); padding: 9px 10px;
+    }
+    input:focus, textarea:focus, select:focus { border-color: #9dc848; }
+    .mode-row, .button-row { display: flex; gap: 7px; }
+    .mode, .secondary, .primary, .zoom-btn, .palette button, .copy-btn {
+      cursor: pointer; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2);
+      transition: border-color .15s, background .15s, transform .15s;
+    }
+    .mode { flex: 1; padding: 8px 5px; color: var(--muted); font-size: 12px; }
+    .mode.selected { border-color: var(--lime); color: var(--lime); background: #293923; }
+    .primary, .secondary { padding: 9px 11px; }
+    .primary { border-color: var(--lime); background: var(--lime); color: #17201a; font-weight: 750; }
+    .secondary { color: var(--ink); }
+    .primary:hover, .secondary:hover, .mode:hover, .zoom-btn:hover { transform: translateY(-1px); }
+    .button-row > button { flex: 1; }
+    #startGame { width: 100%; margin-top: 8px; }
+    .money-card { margin-top: 12px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #0c191b; }
+    .money-label { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    .money-amount { display: block; margin: 2px 0; color: var(--lime); font-size: 24px; font-weight: 800; }
+    .money-rule { color: var(--muted); font-size: 11px; }
+    .help { margin: 9px 0 0; color: var(--muted); font-size: 11px; }
+    .signal { display: none; margin-top: 12px; }
+    .signal.show { display: block; }
+    textarea { min-height: 82px; resize: vertical; font: 11px/1.35 ui-monospace, monospace; }
+    .copy-btn { width: 100%; margin-top: 6px; padding: 7px; font-size: 11px; }
+    .palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .palette button { width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+    .palette button.selected { outline: 2px solid white; outline-offset: 2px; }
+    .eraser-tool { width: 100%; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--muted); text-align: left; cursor: pointer; }
+    .eraser-tool.selected { border-color: #ff9a8b; color: #ffb0a4; background: #3a2828; }
+    .erase-all { width: 100%; margin-top: 10px; padding: 8px 10px; border: 1px solid #684344; border-radius: 9px; background: #302122; color: #ffb0a4; text-align: left; cursor: pointer; }
+    .erase-all:hover { background: #3a2828; }
+    .restart-game { width: 100%; margin-top: 8px; text-align: left; }
+    #regions.erasing .region { cursor: crosshair; }
+    .map-card { position: relative; overflow: hidden; min-height: 590px; background: var(--sea); }
+    .map-top { position: absolute; z-index: 2; top: 16px; left: 18px; right: 18px; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
+    .map-heading { pointer-events: auto; }
+    .map-heading strong { display: block; font-size: 14px; }
+    .map-heading span { color: var(--muted); font-size: 11px; }
+    .zoom-controls { display: flex; gap: 5px; pointer-events: auto; }
+    .zoom-btn { width: 34px; height: 34px; color: var(--ink); font-size: 17px; }
+    #world { display: block; width: 100%; height: 100%; min-height: 590px; touch-action: none; cursor: grab; }
+    #world.dragging { cursor: grabbing; }
+    .graticule { fill: none; stroke: #284044; stroke-width: 1; stroke-dasharray: 3 8; opacity: .58; }
+    .region { fill: #294448; stroke: #527075; stroke-width: 1.15; stroke-linejoin: round; cursor: pointer; transition: fill .13s, filter .13s; }
+    .region:focus { outline: none; }
+    .region:focus-visible { stroke: #f0f7e9; stroke-width: 2; }
+    .region.starting-country { stroke: var(--lime); stroke-width: 2.5; }
+    .map-footer { position: absolute; right: 18px; bottom: 15px; left: 18px; display: flex; justify-content: space-between; gap: 15px; color: var(--muted); font-size: 11px; pointer-events: none; }
+    .map-footer > * { pointer-events: auto; }
+    .scores { display: flex; flex-wrap: wrap; gap: 7px; }
+    .score { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 7px; background: #0c191b; color: #c7d4d4; font-size: 11px; }
+    .score b { color: var(--lime); }
+    .status { min-height: 17px; margin-top: 8px; color: var(--muted); font-size: 11px; }
+    .status.error { color: #ff9a8b; }
+    .notice { margin-top: 10px; padding: 9px; border-radius: 8px; background: #1a3033; color: #aec0c0; font-size: 11px; }
+    @media (max-width: 850px) {
+      .app { padding: 13px; }
+      main { grid-template-columns: 1fr; }
+      .sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+      .section + .section { margin: 0; padding: 0; border: 0; }
+      .map-card, #world { min-height: 480px; }
+    }
+    @media (max-width: 560px) {
+      header { align-items: flex-start; }
+      .connection-pill { padding: 7px; font-size: 11px; }
+      .sidebar { display: block; }
+      .section + .section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+      .map-card, #world { min-height: 390px; }
+      .map-footer { flex-direction: column; gap: 3px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">◎</div>
+        <div><h1>MAP GAME</h1><div class="subtitle">A little color goes a long way.</div></div>
+      </div>
+      <div class="connection-pill"><span id="connectionDot" class="dot"></span><span id="connectionLabel">Local game</span></div>
+    </header>
+    <main>
+      <aside class="sidebar">
+        <section class="section">
+          <p class="eyebrow">Your player</p>
+          <label for="playerName">Name</label>
+          <input id="playerName" maxlength="18" value="Player 1">
+          <div class="money-card">
+            <span class="money-label">Your money</span>
+            <strong id="moneyAmount" class="money-amount" aria-live="polite">$0</strong>
+            <span id="moneyRule" class="money-rule">Choose a starting country to set your money.</span>
+          </div>
+          <div id="hostMoneyControls" class="host-money-controls" hidden>
+            <label for="moneyAdjustment">Host money adjustment</label>
+            <input id="moneyAdjustment" type="number" min="1" step="1" value="1000000000">
+            <div class="button-row" style="margin-top:7px">
+              <button id="addMoney" class="primary" type="button">+ Add</button>
+              <button id="removeMoney" class="secondary" type="button">− Remove</button>
+            </div>
+            <p id="otherPlayerMoney" class="help">Connect with a friend to adjust their money.</p>
+            <div class="button-row" style="margin-top:7px">
+              <button id="addPeerMoney" class="primary" type="button" disabled>+ Add to friend</button>
+              <button id="removePeerMoney" class="secondary" type="button" disabled>− Remove from friend</button>
+            </div>
+          </div>
+          <p id="startingCountrySummary" class="help" hidden></p>
+        </section>
+        <section class="section">
+          <p class="eyebrow">Network game</p>
+          <div class="mode-row" role="group" aria-label="Connection type">
+            <button class="mode selected" data-mode="LAN" type="button">LAN</button>
+            <button class="mode" data-mode="WAN" type="button">WAN</button>
+          </div>
+          <div class="button-row" style="margin-top:8px">
+            <button id="hostBtn" class="primary" type="button">Host</button>
+            <button id="joinBtn" class="secondary" type="button">Join</button>
+          </div>
+          <p class="help">Choose a mode, then exchange the connection codes with your friend.</p>
+          <div id="signalPanel" class="signal">
+            <label id="signalLabel" for="signalText">Connection code</label>
+            <textarea id="signalText" spellcheck="false" placeholder="Paste your friend's code here"></textarea>
+            <div class="button-row" style="margin-top:6px">
+              <button id="signalAction" class="primary" type="button">Continue</button>
+              <button id="copyBtn" class="secondary" type="button">Copy code</button>
+            </div>
+            <p id="signalHelp" class="help"></p>
+          </div>
+          <div id="networkStatus" class="status" role="status" aria-live="polite"></div>
+          <div class="notice">WAN uses direct peer-to-peer connection. Some strict networks need a TURN relay, which this standalone game doesn't include.</div>
+        </section>
+        <section id="startSetup" class="section">
+          <p class="eyebrow">Choose your starting country</p>
+          <label for="startingCountry">Starting country</label>
+          <select id="startingCountry">
+            <option value="">Select a country…</option>
+          </select>
+          <p id="startCountryInfo" class="help">Choose a country from the list or click one on the map.</p>
+          <button id="startGame" class="primary" type="button" disabled>Start game</button>
+        </section>
+        <section class="section">
+          <p id="colorPrompt" class="eyebrow">Pick a color · click a country</p>
+          <div id="palette" class="palette" aria-label="Color palette"></div>
+          <button id="eraser" class="eraser-tool" type="button" aria-pressed="false">⌫ Eraser</button>
+          <p class="help">Right-click a country to erase it · press R to restart.</p>
+          <p id="selectedCountry" class="help">Your starting country is free to color or erase.</p>
+        </section>
+        <section class="section">
+          <p class="eyebrow">Colored countries</p>
+          <div id="scores" class="scores"></div>
+          <p class="help">Color the map together, or compete to claim the most countries.</p>
+          <button id="eraseAll" class="erase-all" type="button">Erase all countries</button>
+          <button id="restartGame" class="secondary restart-game" type="button">Restart game</button>
+        </section>
+      </aside>
+      <section class="map-card" aria-label="Interactive world map">
+        <div class="map-top">
+          <div class="map-heading"><strong id="mapHeading">THE WORLD IS YOURS</strong><span id="mapHint">Click a country to paint it</span></div>
+          <div class="zoom-controls">
+            <button id="zoomOut" class="zoom-btn" aria-label="Zoom out" type="button">−</button>
+            <button id="zoomIn" class="zoom-btn" aria-label="Zoom in" type="button">+</button>
+            <button id="resetZoom" class="zoom-btn" aria-label="Reset map view" type="button">↺</button>
+          </div>
+        </div>
+        <svg id="world" viewBox="0 0 1000 560" aria-label="World map. Click regions to color them." role="img">
+          <g id="mapView">
+            <path class="graticule" d="M25 280H975M45 180H955M45 380H955M250 45V515M500 35V525M750 45V515" />
+            <g id="regions"></g>
+          </g>
+        </svg>
+        <div class="map-footer">
+          <span id="regionCount">Loading country borders…</span>
+          <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer" style="color:inherit">Country outlines: Natural Earth</a>
+          <span>Scroll or use + / − to zoom · drag to pan</span>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const fallbackRegions = [
+      ["Greenland","M185 88L231 57 270 69 286 100 269 134 238 150 203 134 181 111"],
+      ["Canada","M95 127L127 101 167 91 187 107 204 132 235 151 264 143 286 158 304 183 286 205 251 202 225 220 188 214 156 226 127 207 103 184"],
+      ["United States","M121 210L157 222 188 216 218 224 246 208 282 208 303 224 295 247 271 259 241 255 214 269 181 258 152 269 128 247"],
+      ["Mexico","M151 272L181 264 211 272 229 291 247 307 238 322 219 312 205 298 181 291 162 284"],
+      ["Central America","M225 310L244 317 256 329 268 333 278 343 290 348 299 357 292 364 279 358 268 350 255 346 244 337"],
+      ["Cuba","M275 301L306 302 321 308 311 314 283 312"],
+      ["Colombia","M284 365L303 362 321 371 324 390 315 405 300 397 290 383"],
+      ["Venezuela","M305 359L326 357 343 365 342 378 325 386 322 370"],
+      ["Ecuador","M283 390L296 395 298 414 289 421 280 409"],
+      ["Peru","M298 401L316 407 324 426 321 447 308 459 296 444 290 422"],
+      ["Brazil","M324 388L349 380 372 388 387 408 386 432 374 455 365 481 350 499 337 484 330 459 320 440 326 419 317 405"],
+      ["Bolivia","M306 461L326 454 338 466 337 486 324 495 310 482"],
+      ["Chile","M298 456L306 462 310 487 308 513 302 537 297 519 299 496"],
+      ["Paraguay","M328 484L345 480 351 495 342 505 331 499"],
+      ["Argentina","M310 491L328 499 341 506 338 523 331 540 321 551 312 540 307 521"],
+      ["Uruguay","M344 502L359 499 363 510 354 516 343 512"],
+      ["Iceland","M433 126L448 119 460 124 456 135 440 138"],
+      ["Ireland","M450 168L461 165 466 174 459 184 450 181"],
+      ["United Kingdom","M465 157L474 161 476 174 470 183 463 177"],
+      ["Portugal","M463 216L470 214 472 235 466 242"],
+      ["Spain","M472 213L501 211 513 222 506 239 479 239 471 231"],
+      ["France","M480 185L509 183 520 198 510 216 482 213 473 202"],
+      ["Germany","M510 177L528 175 536 189 531 204 515 204 508 194"],
+      ["Norway","M492 112L506 103 513 119 509 144 502 160 495 151 499 132"],
+      ["Sweden","M513 112L526 108 532 129 526 153 516 166 509 154 514 136"],
+      ["Finland","M531 112L548 113 554 132 546 152 532 158 528 140"],
+      ["Poland","M533 177L552 176 562 187 556 199 537 199 531 190"],
+      ["Italy","M517 211L528 210 534 222 541 229 539 237 530 231 526 243 520 236 524 225"],
+      ["Ukraine","M562 174L596 172 611 184 604 197 577 200 559 191"],
+      ["Romania","M552 199L570 199 576 208 567 216 551 211"],
+      ["Greece","M546 216L556 217 560 228 553 235 547 228"],
+      ["Morocco","M461 257L483 254 490 264 481 276 463 273"],
+      ["Algeria","M486 250L525 249 533 265 521 281 487 279 480 268"],
+      ["Libya","M527 250L557 250 565 267 556 282 528 280 522 266"],
+      ["Egypt","M560 249L578 251 584 267 565 272 559 262"],
+      ["Mali","M474 282L506 282 512 298 497 307 476 301"],
+      ["Niger","M508 283L533 282 540 295 528 307 507 302"],
+      ["Chad","M535 282L556 281 558 304 546 316 531 307"],
+      ["Sudan","M560 278L583 273 591 291 580 311 558 305"],
+      ["Nigeria","M508 309L529 308 533 321 521 330 506 323"],
+      ["Ethiopia","M581 311L601 306 613 317 601 332 583 329"],
+      ["Ghana","M488 309L498 308 500 325 491 328"],
+      ["Congo","M526 331L550 326 558 342 547 354 527 349"],
+      ["Angola","M509 350L531 350 536 367 525 380 509 372"],
+      ["Tanzania","M559 348L583 340 591 355 581 370 560 368"],
+      ["South Africa","M532 389L564 386 577 397 564 408 541 410 527 402"],
+      ["Madagascar","M600 366L608 369 605 392 599 399 596 384"],
+      ["Turkey","M581 222L607 216 623 223 615 234 589 236"],
+      ["Russia","M559 112L607 93 665 84 718 94 775 88 833 99 892 102 923 121 905 143 857 146 828 160 785 157 748 170 710 163 676 174 642 162 610 174 589 157 568 143"],
+      ["Kazakhstan","M614 175L659 170 690 180 684 197 640 203 610 193"],
+      ["Mongolia","M664 165L701 162 725 171 720 188 684 193 671 181"],
+      ["China","M649 204L686 198 719 190 750 197 770 216 755 238 725 243 707 257 677 249 655 232"],
+      ["India","M632 221L653 226 666 244 658 267 648 286 639 277 637 253 626 239"],
+      ["Pakistan","M610 211L632 211 642 226 631 240 618 235"],
+      ["Iran","M583 238L613 236 628 246 620 263 593 261 580 250"],
+      ["Saudi Arabia","M572 267L597 264 609 280 601 300 582 296 568 282"],
+      ["South Korea","M755 238L764 241 762 254 755 256"],
+      ["North Korea","M752 222L762 224 765 238 756 241"],
+      ["Japan","M783 207L791 212 789 230 783 242 778 232"],
+      ["Thailand","M681 270L690 273 691 290 697 300 691 306 684 294 682 282"],
+      ["Vietnam","M700 265L708 270 706 287 700 301 695 297 699 281"],
+      ["Indonesia","M704 327L729 325 746 329 739 335 717 336 699 333"],
+      ["Papua New Guinea","M759 325L780 320 791 327 784 336 764 337"],
+      ["Australia","M752 375L782 363 816 367 835 386 832 412 808 427 779 421 759 405"],
+      ["New Zealand","M863 436L870 442 867 454 860 449M874 453L881 460 877 470 871 465"]
+    ];
+    let regionData = [];
+    const colors = ["#f26b5b","#ffb84d","#f0df67","#8ecf79","#56c5b6","#5f9cf5","#aa86e8","#ed79ae","#d58c64","#a9c7d1","#e5eceb","#ffffff"];
+    const colorNames = ["Coral","Orange","Yellow","Green","Teal","Blue","Purple","Pink","Copper","Ice","Fog","White"];
+    const regionGroup = document.getElementById("regions");
+    const svg = document.getElementById("world");
+    const mapView = document.getElementById("mapView");
+    const colorState = Object.create(null);
+    let activeColor = colors[0];
+    let connection = null;
+    let channel = null;
+    let activeEraser = false;
+    let signalRole = "";
+    let selectedMode = "LAN";
+    let drag = null;
+    let dragged = false;
+    let view = { x: 0, y: 0, w: 1000, h: 560 };
+    const stateKey = "map-game-v1";
+    const economyKey = "map-game-economy-v1";
+    let startingCountry = "";
+    let startingMoney = 0;
+    let moneyBalance = 0;
+    let gameStarted = false;
+    let isHost = true;
+    let peerName = "";
+    let peerBalance = null;
+    const countryGdp = {
+      "Afghanistan": 19711000000,
+      "Albania": 32768632000,
+      "Algeria": 331894000000,
+      "Andorra": 4916000000,
+      "Angola": 157297000000,
+      "Antigua and Barbuda": 2391000000,
+      "Argentina": 768206000000,
+      "Armenia": 32974000000,
+      "Australia": 2110657000000,
+      "Austria": 616896000000,
+      "Azerbaijan": 89181000000,
+      "Bahrain": 46018000000,
+      "Bangladesh": 506357000000,
+      "Barbados": 8256000000,
+      "Belarus": 108110000000,
+      "Belgium": 772699000000,
+      "Belize": 3444000000,
+      "Benin": 27410000000,
+      "Bhutan": 3909000000,
+      "Bolivia": 53843000000,
+      "Bosnia and Herzegovina": 37264000000,
+      "Botswana": 22125000000,
+      "Brazil": 2654761000000,
+      "Brunei": 18873000000,
+      "Bulgaria": 146507000000,
+      "Burkina Faso": 32408000000,
+      "Burundi": 7606000000,
+      "Cabo Verde": 3389000000,
+      "Cambodia": 54180000000,
+      "Cameroon": 64810000000,
+      "Canada": 2490256000000,
+      "Central African Republic": 5079000000,
+      "Chad": 25237000000,
+      "Chile": 402243000000,
+      "China": 21546403000000,
+      "Colombia": 572735000000,
+      "Comoros": 1728000000,
+      "Costa Rica": 115254000000,
+      "Croatia": 115915000000,
+      "Cuba": 201985998168,
+      "Cyprus": 44292000000,
+      "Czechia": 427953000000,
+      "Democratic Republic of the Congo": 122281000000,
+      "Denmark": 499354000000,
+      "Djibouti": 4870000000,
+      "Dominica": 788000000,
+      "Dominican Republic": 145362000000,
+      "East Timor": 2170000000,
+      "Ecuador": 138199000000,
+      "Egypt": 442886000000,
+      "El Salvador": 39379000000,
+      "Equatorial Guinea": 14280000000,
+      "Eritrea": 2275290216,
+      "Estonia": 51029000000,
+      "eSwatini": 6054000000,
+      "Ethiopia": 127145000000,
+      "Federated States of Micronesia": 531000000,
+      "Fiji": 6568000000,
+      "Finland": 338564000000,
+      "France": 3554155000000,
+      "Gabon": 25993000000,
+      "Gambia": 3018000000,
+      "Georgia": 44109000000,
+      "Germany": 5471299000000,
+      "Ghana": 128638000000,
+      "Greece": 304627000000,
+      "Grenada": 1554000000,
+      "Guatemala": 132270000000,
+      "Guinea": 45307000000,
+      "Guinea-Bissau": 2944000000,
+      "Guyana": 40341000000,
+      "Haiti": 39389000000,
+      "Honduras": 40969000000,
+      "Hungary": 265911000000,
+      "Iceland": 42772000000,
+      "India": 4060207000000,
+      "Indonesia": 1479954000000,
+      "Iran": 311950000000,
+      "Iraq": 245234000000,
+      "Ireland": 709972000000,
+      "Israel": 746982000000,
+      "Italy": 2701737000000,
+      "Ivory Coast": 110446000000,
+      "Jamaica": 23906000000,
+      "Japan": 4341986000000,
+      "Jordan": 64880000000,
+      "Kazakhstan": 397921000000,
+      "Kenya": 151151000000,
+      "Kiribati": 402000000,
+      "Kuwait": 146911000000,
+      "Kyrgyzstan": 26687000000,
+      "Laos": 18388000000,
+      "Latvia": 53162000000,
+      "Lebanon": 34494000000,
+      "Lesotho": 3102000000,
+      "Liberia": 5715000000,
+      "Libya": 56948000000,
+      "Liechtenstein": 9592000000,
+      "Lithuania": 104721000000,
+      "Luxembourg": 108330000000,
+      "Madagascar": 20975000000,
+      "Malawi": 18309000000,
+      "Malaysia": 547100000000,
+      "Maldives": 8148000000,
+      "Mali": 34909000000,
+      "Malta": 30508000000,
+      "Marshall Islands": 338000000,
+      "Mauritania": 14264000000,
+      "Mauritius": 16944000000,
+      "Mexico": 2176236000000,
+      "Moldova": 22223000000,
+      "Monaco": 11125788838,
+      "Mongolia": 31131000000,
+      "Montenegro": 10123000000,
+      "Morocco": 195632000000,
+      "Mozambique": 24769000000,
+      "Myanmar": 83172000000,
+      "Namibia": 17938000000,
+      "Nauru": 196000000,
+      "Nepal": 45593000000,
+      "Netherlands": 1423856000000,
+      "New Zealand": 273395000000,
+      "Nicaragua": 25404000000,
+      "Niger": 23367000000,
+      "Nigeria": 386671000000,
+      "North Korea": 16446632290,
+      "North Macedonia": 21236000000,
+      "Norway": 651712000000,
+      "Oman": 121397000000,
+      "Pakistan": 450134000000,
+      "Palau": 373000000,
+      "Palestine": 17167100000,
+      "Panama": 96471000000,
+      "Papua New Guinea": 36296000000,
+      "Paraguay": 64001000000,
+      "Peru": 399593000000,
+      "Philippines": 501692000000,
+      "Poland": 1133088000000,
+      "Portugal": 375197000000,
+      "Qatar": 203044000000,
+      "Republic of Serbia": 111204000000,
+      "Republic of the Congo": 19115000000,
+      "Romania": 470091000000,
+      "Russia": 2861156000000,
+      "Rwanda": 18673000000,
+      "Saint Kitts and Nevis": 1147000000,
+      "Saint Lucia": 2757000000,
+      "Saint Vincent and the Grenadines": 1270000000,
+      "Samoa": 1347000000,
+      "San Marino": 2434000000,
+      "São Tomé and Principe": 1123000000,
+      "Saudi Arabia": 1343346000000,
+      "Senegal": 37076000000,
+      "Seychelles": 2366000000,
+      "Sierra Leone": 8520000000,
+      "Singapore": 667889000000,
+      "Slovakia": 167062000000,
+      "Slovenia": 88869000000,
+      "Solomon Islands": 1866000000,
+      "Somalia": 14820000000,
+      "South Africa": 489083000000,
+      "South Korea": 2245847000000,
+      "South Sudan": 7983000000,
+      "Spain": 2085276000000,
+      "Sri Lanka": 110680000000,
+      "Sudan": 30861000000,
+      "Suriname": 5981000000,
+      "Sweden": 745081000000,
+      "Switzerland": 1135739000000,
+      "Syria": 19993439950,
+      "Taiwan": 1019596000000,
+      "Tajikistan": 21114000000,
+      "Thailand": 599115000000,
+      "The Bahamas": 18279000000,
+      "Togo": 13141000000,
+      "Tonga": 727000000,
+      "Trinidad and Tobago": 26818000000,
+      "Tunisia": 62738000000,
+      "Turkey": 1817987000000,
+      "Turkmenistan": 83000000000,
+      "Tuvalu": 83000000,
+      "Uganda": 72242000000,
+      "Ukraine": 229406000000,
+      "United Arab Emirates": 661018000000,
+      "United Kingdom": 4268446000000,
+      "United Republic of Tanzania": 96181000000,
+      "United States of America": 32642373000000,
+      "Uruguay": 95155000000,
+      "Uzbekistan": 178167000000,
+      "Vanuatu": 1386000000,
+      "Vatican": 0,
+      "Venezuela": 124184000000,
+      "Vietnam": 542130000000,
+      "Yemen": 10982000000,
+      "Zambia": 42384000000,
+      "Zimbabwe": 65916000000
+    };
+    const gdpAliases = {
+      "United States": "United States of America",
+      "Congo": "Republic of the Congo",
+      "Tanzania": "United Republic of Tanzania"
+    };
+
+    function formatMoney(amount) {
+      return "$" + amount.toLocaleString("en-US");
+    }
+    function getCountryGdp(name) {
+      return countryGdp[gdpAliases[name] || name] || 0;
+    }
+    function getCountryCost(name) {
+      return name === startingCountry ? 0 : getCountryGdp(name);
+    }
+    function saveEconomy() {
+      try {
+        localStorage.setItem(economyKey, JSON.stringify({
+          country: startingCountry,
+          startingMoney,
+          balance: moneyBalance
+        }));
+        return true;
+      } catch (error) {
+        setStatus("Economy data could not be saved: " + error.message, true);
+        return false;
+      }
+    }
+    function setHostMode(host) {
+      isHost = host;
+      document.getElementById("hostMoneyControls").hidden = !isHost || !gameStarted;
+      renderPeerMoney();
+    }
+    function renderPeerMoney() {
+      const connected = channel && channel.readyState === "open";
+      const hasPeer = isHost && connected && peerName && Number.isSafeInteger(peerBalance);
+      document.getElementById("otherPlayerMoney").textContent = hasPeer
+        ? peerName + "'s money: " + formatMoney(peerBalance)
+        : connected ? "Waiting for the other player's balance…" : "Connect with a friend to adjust their money.";
+      document.getElementById("addPeerMoney").disabled = !hasPeer;
+      document.getElementById("removePeerMoney").disabled = !hasPeer;
+    }
+    function readMoneyAdjustment() {
+      const input = document.getElementById("moneyAdjustment");
+      const amount = Number(input.value);
+      if (!Number.isSafeInteger(amount) || amount <= 0) {
+        setStatus("Enter a whole-number adjustment greater than zero.", true);
+        input.focus();
+        return null;
+      }
+      return amount;
+    }
+    function adjustMoney(direction) {
+      if (!isHost || !gameStarted) return;
+      const amount = readMoneyAdjustment();
+      if (amount === null) return;
+      if (direction > 0 && !Number.isSafeInteger(moneyBalance + amount)) {
+        setStatus("That adjustment would exceed the supported money limit.", true);
+        return;
+      }
+      const previousBalance = moneyBalance;
+      const adjustedAmount = direction > 0 ? amount : Math.min(amount, moneyBalance);
+      moneyBalance += direction * adjustedAmount;
+      if (!saveEconomy()) {
+        moneyBalance = previousBalance;
+        return;
+      }
+      renderScores();
+      setStatus((direction > 0 ? "Added " : "Removed ") + formatMoney(adjustedAmount) +
+        (direction < 0 && adjustedAmount < amount ? "; balance cannot go below $0." : "."));
+    }
+    function adjustPeerMoney(direction) {
+      if (!isHost || !gameStarted || !channel || channel.readyState !== "open" ||
+          !peerName || !Number.isSafeInteger(peerBalance)) {
+        setStatus("Connect to a friend before adjusting their money.", true);
+        return;
+      }
+      const amount = readMoneyAdjustment();
+      if (amount === null) return;
+      try {
+        channel.send(JSON.stringify({ type: "money-adjust", amount: direction * amount }));
+        setStatus("Sent a request to " + (direction > 0 ? "add " : "remove ") +
+          formatMoney(amount) + (direction > 0 ? " to " : " from ") + peerName + ".");
+      } catch (error) {
+        setStatus("Could not send the money adjustment: " + error.message, true);
+      }
+    }
+    function sendMoneyState() {
+      if (isHost || !gameStarted || !channel || channel.readyState !== "open") return;
+      try {
+        channel.send(JSON.stringify({ type: "money-state", name: playerName(), balance: moneyBalance }));
+      } catch (error) {
+        setStatus("Could not share your money balance: " + error.message, true);
+      }
+    }
+    function applyHostMoneyAdjustment(amount) {
+      if (isHost || !gameStarted || !Number.isSafeInteger(amount) || amount === 0) return;
+      const previousBalance = moneyBalance;
+      const appliedAmount = amount > 0 ? amount : -Math.min(Math.abs(amount), moneyBalance);
+      if (amount > 0 && !Number.isSafeInteger(moneyBalance + amount)) {
+        setStatus("The host's adjustment would exceed the supported money limit.", true);
+        sendMoneyState();
+        return;
+      }
+      moneyBalance += appliedAmount;
+      if (!saveEconomy()) {
+        moneyBalance = previousBalance;
+        sendMoneyState();
+        return;
+      }
+      renderScores();
+      setStatus("Host " + (appliedAmount > 0 ? "added " : "removed ") +
+        formatMoney(Math.abs(appliedAmount)) +
+        (appliedAmount > 0 ? " to your balance." : " from your balance.") +
+        (amount < 0 && Math.abs(appliedAmount) < Math.abs(amount)
+          ? " Your balance cannot go below $0."
+          : ""));
+      sendMoneyState();
+    }
+    function selectStartingCountry(name) {
+      if (!name) {
+        startingCountry = "";
+        document.getElementById("startCountryInfo").textContent = "Choose a country from the list or click one on the map.";
+        document.getElementById("selectedCountry").textContent = "Choose a country on the map or from the list.";
+        document.getElementById("startGame").disabled = true;
+        document.getElementById("startGame").textContent = "Start game";
+        regionGroup.querySelectorAll(".region").forEach(region => region.classList.remove("starting-country"));
+        return;
+      }
+      if (!regionData.some(region => region.name === name)) return;
+      startingCountry = name;
+      document.getElementById("startingCountry").value = name;
+      const amount = getCountryGdp(name);
+      document.getElementById("startCountryInfo").textContent = amount
+        ? name + " GDP: " + formatMoney(amount) + " starting cash."
+        : "GDP data is unavailable for " + name + "; starting cash will be $0.";
+      document.getElementById("startGame").disabled = false;
+      document.getElementById("startGame").textContent = "Start with " + name;
+      document.getElementById("selectedCountry").textContent = gameStarted
+        ? "Starting country: " + name
+        : name + " · starting country";
+      regionGroup.querySelectorAll(".region").forEach(region => {
+        region.classList.toggle("starting-country", region.dataset.name === name);
+      });
+    }
+    function initializeStartingCountry() {
+      const select = document.getElementById("startingCountry");
+      regionData.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach(region => {
+        const option = document.createElement("option");
+        option.value = region.name;
+        option.textContent = region.name;
+        select.appendChild(option);
+      });
+      select.addEventListener("change", () => selectStartingCountry(select.value));
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(economyKey) || "null");
+        if (saved && regionData.some(region => region.name === saved.country) &&
+            Number.isSafeInteger(saved.startingMoney) && saved.startingMoney >= 0) {
+          startingCountry = saved.country;
+          startingMoney = saved.startingMoney;
+          moneyBalance = Number.isSafeInteger(saved.balance) && saved.balance >= 0
+            ? saved.balance
+            : saved.startingMoney;
+          gameStarted = true;
+        }
+      } catch (error) {
+        setStatus("Saved starting-country data could not be loaded: " + error.message, true);
+      }
+
+      if (gameStarted) {
+        select.value = startingCountry;
+        document.getElementById("startSetup").hidden = true;
+        document.getElementById("startingCountrySummary").hidden = false;
+        document.getElementById("startingCountrySummary").textContent = "Starting country: " + startingCountry;
+        document.getElementById("moneyRule").textContent = "Your starting country is free; others cost their GDP.";
+        document.getElementById("mapHeading").textContent = "THE WORLD IS YOURS";
+        document.getElementById("mapHint").textContent = "Your starting country is highlighted";
+        document.getElementById("colorPrompt").textContent = "Pick a color · click a country";
+        document.getElementById("selectedCountry").textContent = "Starting country: " + startingCountry;
+        selectStartingCountry(startingCountry);
+      } else {
+        document.getElementById("startSetup").hidden = false;
+        document.getElementById("moneyRule").textContent = "Choose a starting country to set your money.";
+        document.getElementById("mapHeading").textContent = "CHOOSE YOUR COUNTRY";
+        document.getElementById("mapHint").textContent = "Click a country or choose it from the list";
+        document.getElementById("colorPrompt").textContent = "Choose a starting country first";
+        document.getElementById("selectedCountry").textContent = "Choose a country on the map or from the list.";
+      }
+      document.getElementById("hostMoneyControls").hidden = !isHost || !gameStarted;
+    }
+    function startGame() {
+      if (!startingCountry || !regionData.some(region => region.name === startingCountry)) {
+        setStatus("Choose a starting country first.", true);
+        return;
+      }
+      startingMoney = getCountryGdp(startingCountry);
+      moneyBalance = startingMoney;
+      if (!saveEconomy()) return;
+      gameStarted = true;
+      document.getElementById("hostMoneyControls").hidden = !isHost;
+      renderPeerMoney();
+      document.getElementById("startSetup").hidden = true;
+      document.getElementById("startingCountrySummary").hidden = false;
+      document.getElementById("startingCountrySummary").textContent = "Starting country: " + startingCountry;
+      document.getElementById("moneyRule").textContent = "Your starting country is free; others cost their GDP.";
+      document.getElementById("mapHeading").textContent = "THE WORLD IS YOURS";
+      document.getElementById("mapHint").textContent = "Your starting country is highlighted";
+      document.getElementById("colorPrompt").textContent = "Pick a color · click a country";
+      document.getElementById("selectedCountry").textContent = "Starting country: " + startingCountry;
+      renderScores();
+      sendMoneyState();
+      setStatus("Started as " + startingCountry + " with " + formatMoney(startingMoney) + ".");
+    }
+    function renderRegions() {
+      regionGroup.replaceChildren();
+      for (const item of regionData) {
+        const shape = document.createElementNS("http://www.w3.org/2000/svg", item.polygon ? "polygon" : "path");
+        shape.setAttribute(item.polygon ? "points" : "d", item.d);
+        shape.setAttribute("class", "region");
+        shape.dataset.name = item.name;
+        shape.setAttribute("tabindex", "0");
+        shape.setAttribute("role", "button");
+        shape.setAttribute("aria-label", item.name + ", uncolored");
+        shape.setAttribute("fill-rule", "evenodd");
+        regionGroup.appendChild(shape);
+      }
+    }
+    function geoJsonPath(geometry) {
+      const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+      return polygons.map(polygon => polygon.map(ring => ring.map(([longitude, latitude], index) => {
+        const x = ((longitude + 180) / 360 * 1000).toFixed(2);
+        const y = ((90 - latitude) / 180 * 560).toFixed(2);
+        return (index === 0 ? "M" : "L") + x + " " + y;
+      }).join("") + "Z").join(" ")).join(" ");
+    }
+    async function loadWorldMap() {
+      try {
+        const response = await fetch("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson");
+        if (!response.ok) throw new Error("Country map request failed (" + response.status + ").");
+        const geoJson = await response.json();
+        const excludedNames = new Set(["Kosovo", "Northern Cyprus", "Somaliland", "Western Sahara"]);
+        regionData = geoJson.features
+          .filter(feature => feature.properties.ADMIN === "Palestine" ||
+            (feature.properties.ADMIN === feature.properties.SOVEREIGNT &&
+              feature.properties.ADMIN !== "Antarctica" &&
+              !excludedNames.has(feature.properties.ADMIN)))
+          .map(feature => ({ name: feature.properties.ADMIN, d: geoJsonPath(feature.geometry), polygon: false }));
+        if (!regionData.length) throw new Error("No country borders were found.");
+      } catch (error) {
+        regionData = fallbackRegions.map(([name, points]) => ({
+          name,
+          d: points.replace(/[ML]/g, " ").trim(),
+          polygon: true
+        }));
+        setStatus("Detailed map unavailable; using the offline map. " + error.message, true);
+      }
+      renderRegions();
+      try {
+        const saved = JSON.parse(localStorage.getItem(stateKey) || "{}");
+        Object.entries(saved).forEach(([name, item]) => {
+          if (item && typeof item.by === "string" && colors.includes(item.color) && regionData.some(region => region.name === name)) colorState[name] = item;
+        });
+      } catch (error) {
+        setStatus("Saved map data could not be loaded: " + error.message, true);
+      }
+      initializeStartingCountry();
+      renderScores();
+    }
+    function renderPalette() {
+      const palette = document.getElementById("palette");
+      colors.forEach((color, i) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.title = colorNames[i];
+        button.setAttribute("aria-label", colorNames[i]);
+        button.style.background = color;
+        button.classList.toggle("selected", i === 0);
+        button.addEventListener("click", () => {
+          activeColor = color;
+          activeEraser = false;
+          document.getElementById("eraser").classList.remove("selected");
+          document.getElementById("eraser").setAttribute("aria-pressed", "false");
+          regionGroup.classList.remove("erasing");
+          palette.querySelectorAll("button").forEach((item, index) => item.classList.toggle("selected", index === i));
+        });
+        palette.appendChild(button);
+      });
+      document.getElementById("eraser").addEventListener("click", () => {
+        activeEraser = true;
+        palette.querySelectorAll("button").forEach(button => button.classList.remove("selected"));
+        document.getElementById("eraser").classList.add("selected");
+        document.getElementById("eraser").setAttribute("aria-pressed", "true");
+        regionGroup.classList.add("erasing");
+      });
+    }
+    function renderScores() {
+      const scores = document.getElementById("scores");
+      const counts = Object.create(null);
+      Object.values(colorState).forEach(item => { counts[item.by] = (counts[item.by] || 0) + 1; });
+      scores.replaceChildren();
+      const localName = playerName();
+      const localCount = counts[localName] || 0;
+      document.getElementById("moneyAmount").textContent = formatMoney(gameStarted ? moneyBalance : 0);
+      [[localName, localCount], ...Object.entries(counts).filter(([name]) => name !== localName)]
+        .forEach(([name, count]) => {
+          const chip = document.createElement("span");
+          chip.className = "score";
+          chip.textContent = name + " ";
+          const number = document.createElement("b");
+          number.textContent = count;
+          chip.appendChild(number);
+          scores.appendChild(chip);
+        });
+      document.getElementById("regionCount").textContent = Object.keys(colorState).length + " / " + regionData.length + " countries colored";
+      regionGroup.querySelectorAll(".region").forEach(region => {
+        const state = colorState[region.dataset.name];
+        region.style.fill = state ? state.color : "";
+        region.classList.toggle("starting-country", region.dataset.name === startingCountry);
+        const cost = getCountryCost(region.dataset.name);
+        region.setAttribute("aria-label", region.dataset.name +
+          (state ? ", colored by " + state.by : ", uncolored") +
+          (cost === 0 ? ", free to color" : ", costs " + formatMoney(cost)));
+      });
+      if (regionData.length) localStorage.setItem(stateKey, JSON.stringify(colorState));
+    }
+    function playerName() {
+      return document.getElementById("playerName").value.trim().slice(0, 18) || "Player";
+    }
+    function paint(name, color, by, sync) {
+      if (!regionData.some(region => region.name === name) || !colors.includes(color)) return;
+      const owner = String(by).slice(0, 18) || "Player";
+      const current = colorState[name];
+      if (sync && gameStarted && (!current || current.by !== owner)) {
+        const cost = getCountryCost(name);
+        if (moneyBalance < cost) {
+          setStatus("Cannot purchase " + name + ": it costs " + formatMoney(cost) + ", but you have " + formatMoney(moneyBalance) + ".", true);
+          document.getElementById("selectedCountry").textContent = name + " · insufficient money";
+          return false;
+        }
+        const previousBalance = moneyBalance;
+        moneyBalance -= cost;
+        if (!saveEconomy()) {
+          moneyBalance = previousBalance;
+          return false;
+        }
+        if (cost > 0) setStatus("Purchased " + name + " for " + formatMoney(cost) + ".");
+      }
+      colorState[name] = { color, by: String(by).slice(0, 18) || "Player" };
+      renderScores();
+      if (sync && channel && channel.readyState === "open") {
+        channel.send(JSON.stringify({ type: "paint", name, color, by: playerName() }));
+        sendMoneyState();
+      }
+      return true;
+    }
+    function erase(name, sync) {
+      if (!regionData.some(region => region.name === name) || !Object.prototype.hasOwnProperty.call(colorState, name)) return;
+      delete colorState[name];
+      renderScores();
+      if (sync && channel && channel.readyState === "open") {
+        channel.send(JSON.stringify({ type: "erase", name }));
+      }
+    }
+    function eraseAll(sync) {
+      Object.keys(colorState).forEach(name => { delete colorState[name]; });
+      renderScores();
+      if (sync && channel && channel.readyState === "open") {
+        channel.send(JSON.stringify({ type: "clear" }));
+      }
+    }
+    function restartGame(sync) {
+      try {
+        localStorage.removeItem(economyKey);
+      } catch (error) {
+        setStatus("The game could not be restarted: " + error.message, true);
+        return;
+      }
+      if (sync && channel && channel.readyState === "open") {
+        channel.send(JSON.stringify({ type: "restart" }));
+      }
+      gameStarted = false;
+      startingCountry = "";
+      startingMoney = 0;
+      moneyBalance = 0;
+      document.getElementById("hostMoneyControls").hidden = true;
+      renderPeerMoney();
+      document.getElementById("startingCountry").value = "";
+      document.getElementById("startSetup").hidden = false;
+      document.getElementById("startingCountrySummary").hidden = true;
+      document.getElementById("moneyRule").textContent = "Choose a starting country to set your money.";
+      document.getElementById("mapHeading").textContent = "CHOOSE YOUR COUNTRY";
+      document.getElementById("mapHint").textContent = "Click a country or choose it from the list";
+      document.getElementById("colorPrompt").textContent = "Choose a starting country first";
+      selectStartingCountry("");
+      eraseAll(false);
+      setStatus("Game restarted. Choose a new starting country.");
+    }
+    function useTool(name) {
+      if (activeEraser) {
+        document.getElementById("selectedCountry").textContent = name + " · erased";
+        erase(name, true);
+      } else {
+        const state = colorState[name];
+        const cost = getCountryCost(name);
+        const alreadyOwned = state && state.by === playerName();
+        document.getElementById("selectedCountry").textContent = alreadyOwned
+          ? name + " · " + colorNames[colors.indexOf(activeColor)] + " · already owned"
+          : name + " · " + colorNames[colors.indexOf(activeColor)] +
+            (cost === 0 ? " · free (starting country)" : " · costs " + formatMoney(cost));
+        paint(name, activeColor, playerName(), true);
+      }
+    }
+    function setStatus(message, error) {
+      const status = document.getElementById("networkStatus");
+      status.textContent = message;
+      status.classList.toggle("error", Boolean(error));
+    }
+    function updateConnection(connected, label) {
+      document.getElementById("connectionDot").classList.toggle("online", connected);
+      document.getElementById("connectionLabel").textContent = label;
+    }
+    function applyView() {
+      mapView.setAttribute("transform", "translate(" + (-view.x * 1000 / view.w) + " " + (-view.y * 560 / view.h) + ") scale(" + (1000 / view.w) + " " + (560 / view.h) + ")");
+    }
+    function zoom(factor, clientX, clientY) {
+      const bounds = svg.getBoundingClientRect();
+      const px = clientX == null ? bounds.width / 2 : clientX - bounds.left;
+      const py = clientY == null ? bounds.height / 2 : clientY - bounds.top;
+      const focusX = view.x + px / bounds.width * view.w;
+      const focusY = view.y + py / bounds.height * view.h;
+      const newW = Math.max(220, Math.min(1000, view.w * factor));
+      const newH = newW * 560 / 1000;
+      view = { x: focusX - px / bounds.width * newW, y: focusY - py / bounds.height * newH, w: newW, h: newH };
+      view.x = Math.max(0, Math.min(1000 - view.w, view.x));
+      view.y = Math.max(0, Math.min(560 - view.h, view.y));
+      applyView();
+    }
+    function showSignal(role, label, help, action) {
+      signalRole = role;
+      document.getElementById("signalPanel").classList.add("show");
+      document.getElementById("signalLabel").textContent = label;
+      document.getElementById("signalHelp").textContent = help;
+      document.getElementById("signalAction").textContent = action;
+    }
+    function waitForIce(pc) {
+      if (pc.iceGatheringState === "complete") return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          pc.removeEventListener("icegatheringstatechange", check);
+          reject(new Error("Timed out gathering connection details. Check your internet connection and try again."));
+        }, 20000);
+        function check() {
+          if (pc.iceGatheringState === "complete") {
+            clearTimeout(timeout);
+            pc.removeEventListener("icegatheringstatechange", check);
+            resolve();
+          }
+        }
+        pc.addEventListener("icegatheringstatechange", check);
+      });
+    }
+    function makePeer() {
+      if (!window.RTCPeerConnection) throw new Error("This browser does not support peer-to-peer connections.");
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+      connection = pc;
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "connected") {
+          updateConnection(true, selectedMode + " connected");
+          setStatus("Connected! Your map updates are shared live.");
+        } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+          updateConnection(false, "Connection " + pc.connectionState);
+          setStatus("Connection " + pc.connectionState + ". Try exchanging new codes or use the other network mode.", true);
+        }
+      };
+      pc.ondatachannel = event => attachChannel(event.channel);
+      return pc;
+    }
+    function attachChannel(dataChannel) {
+      channel = dataChannel;
+      if (isHost) {
+        peerName = "";
+        peerBalance = null;
+      }
+      renderPeerMoney();
+      channel.onopen = () => {
+        updateConnection(true, selectedMode + " connected");
+        setStatus("Connected! Your map updates are shared live.");
+        channel.send(JSON.stringify({ type: "snapshot", state: colorState }));
+        if (isHost) channel.send(JSON.stringify({ type: "money-request" }));
+        else sendMoneyState();
+        renderPeerMoney();
+      };
+      channel.onmessage = event => {
+        try {
+          const message = JSON.parse(event.data);
+          if (message.type === "paint") paint(message.name, message.color, message.by, false);
+          if (message.type === "erase") erase(message.name, false);
+          if (message.type === "clear") eraseAll(false);
+          if (message.type === "restart") restartGame(false);
+          if (message.type === "snapshot" && message.state && typeof message.state === "object") {
+            Object.entries(message.state).forEach(([name, item]) => {
+              if (item && typeof item.by === "string") paint(name, item.color, item.by, false);
+            });
+          }
+          if (message.type === "money-request" && !isHost) sendMoneyState();
+          if (message.type === "money-state" && isHost && typeof message.name === "string" &&
+              Number.isSafeInteger(message.balance) && message.balance >= 0) {
+            peerName = message.name.trim().slice(0, 18) || "Player";
+            peerBalance = message.balance;
+            renderPeerMoney();
+          }
+          if (message.type === "money-adjust" && !isHost) applyHostMoneyAdjustment(message.amount);
+        } catch (error) {
+          setStatus("Received an invalid game update: " + error.message, true);
+        }
+      };
+      channel.onclose = () => {
+        updateConnection(false, "Peer disconnected");
+        peerName = "";
+        peerBalance = null;
+        renderPeerMoney();
+        setStatus("The other player disconnected.");
+      };
+    }
+    async function hostGame() {
+      if (!gameStarted) {
+        setStatus("Choose a starting country before hosting a game.");
+        return;
+      }
+      setHostMode(true);
+      try {
+        updateConnection(false, "Preparing " + selectedMode + " game");
+        setStatus("Creating a connection code…");
+        const pc = makePeer();
+        attachChannel(pc.createDataChannel("map-game"));
+        await pc.setLocalDescription(await pc.createOffer());
+        await waitForIce(pc);
+        document.getElementById("signalText").value = JSON.stringify(pc.localDescription);
+        showSignal("host-answer", "Paste your friend's answer code here", "Send the connection code above to your friend. When they send back an answer, paste it here.", "Connect");
+        document.getElementById("signalText").readOnly = false;
+        setStatus("Connection code ready. Share it with the other player.");
+      } catch (error) {
+        setStatus(error.message, true);
+        updateConnection(false, "Local game");
+      }
+    }
+    async function joinGame() {
+      if (!gameStarted) {
+        setStatus("Choose a starting country before joining a game.");
+        return;
+      }
+      setHostMode(false);
+      const input = document.getElementById("signalText").value.trim();
+      if (!input) {
+        showSignal("join-offer", "Paste the host's connection code", "Ask the host to send you their connection code.", "Create answer");
+        document.getElementById("signalText").readOnly = false;
+        setStatus("Paste the host's code to continue.");
+        return;
+      }
+      try {
+        updateConnection(false, "Preparing " + selectedMode + " game");
+        setStatus("Reading the host's connection code…");
+        const pc = makePeer();
+        const offer = JSON.parse(input);
+        await pc.setRemoteDescription(offer);
+        await pc.setLocalDescription(await pc.createAnswer());
+        await waitForIce(pc);
+        document.getElementById("signalText").value = JSON.stringify(pc.localDescription);
+        showSignal("join-answer", "Send this answer code to the host", "Copy this answer and send it back to the host. Keep this page open while connecting.", "Connect");
+        document.getElementById("signalText").readOnly = true;
+        document.getElementById("copyBtn").textContent = "Copy answer";
+        setStatus("Answer ready. Send it back to the host.");
+      } catch (error) {
+        setStatus("Couldn't use that connection code: " + error.message, true);
+      }
+    }
+    async function completeHost() {
+      try {
+        const answer = JSON.parse(document.getElementById("signalText").value.trim());
+        if (!connection) throw new Error("Start a host game first.");
+        await connection.setRemoteDescription(answer);
+        setStatus("Answer received. Connecting…");
+      } catch (error) {
+        setStatus("Couldn't use that answer code: " + error.message, true);
+      }
+    }
+    function confirmRestart() {
+      if (!window.confirm("Restart the game? This erases colored countries and resets the starting country and money for connected players too.")) return;
+      restartGame(true);
+    }
+
+    renderPalette();
+    renderScores();
+    document.getElementById("playerName").addEventListener("change", () => {
+      renderScores();
+      sendMoneyState();
+    });
+    document.getElementById("startGame").addEventListener("click", startGame);
+    document.getElementById("addMoney").addEventListener("click", () => adjustMoney(1));
+    document.getElementById("removeMoney").addEventListener("click", () => adjustMoney(-1));
+    document.getElementById("addPeerMoney").addEventListener("click", () => adjustPeerMoney(1));
+    document.getElementById("removePeerMoney").addEventListener("click", () => adjustPeerMoney(-1));
+    document.getElementById("eraseAll").addEventListener("click", () => {
+      if (!window.confirm("Erase every colored country? This also clears the map for connected players.")) return;
+      eraseAll(true);
+      document.getElementById("selectedCountry").textContent = "Map cleared.";
+    });
+    document.getElementById("restartGame").addEventListener("click", () => {
+      confirmRestart();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+          event.key.toLowerCase() !== "r") return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      confirmRestart();
+    });
+    regionGroup.addEventListener("click", event => {
+      if (dragged) { dragged = false; return; }
+      const region = event.target.closest(".region");
+      if (!region) return;
+      if (!gameStarted) {
+        selectStartingCountry(region.dataset.name);
+        return;
+      }
+      useTool(region.dataset.name);
+    });
+    regionGroup.addEventListener("contextmenu", event => {
+      const region = event.target.closest(".region");
+      if (!region) return;
+      event.preventDefault();
+      if (!gameStarted) {
+        setStatus("Start a game before erasing countries.");
+        return;
+      }
+      erase(region.dataset.name, true);
+      document.getElementById("selectedCountry").textContent = region.dataset.name + " · erased for free";
+    });
+    regionGroup.addEventListener("keydown", event => {
+      if ((event.key === "Enter" || event.key === " ") && event.target.classList.contains("region")) {
+        event.preventDefault();
+        if (!gameStarted) selectStartingCountry(event.target.dataset.name);
+        else useTool(event.target.dataset.name);
+      }
+    });
+    svg.addEventListener("pointermove", event => {
+      if (drag) {
+        const dx = (event.clientX - drag.x) / svg.clientWidth * view.w;
+        const dy = (event.clientY - drag.y) / svg.clientHeight * view.h;
+        if (Math.abs(dx) + Math.abs(dy) > 2) {
+          dragged = true;
+          svg.classList.add("dragging");
+          view.x = Math.max(0, Math.min(1000 - view.w, drag.viewX - dx));
+          view.y = Math.max(0, Math.min(560 - view.h, drag.viewY - dy));
+          applyView();
+        }
+      }
+    });
+    svg.addEventListener("pointerdown", event => { drag = { x: event.clientX, y: event.clientY, viewX: view.x, viewY: view.y }; });
+    svg.addEventListener("pointerup", () => { drag = null; svg.classList.remove("dragging"); setTimeout(() => { dragged = false; }, 0); });
+    svg.addEventListener("pointerleave", () => { drag = null; svg.classList.remove("dragging"); });
+    svg.addEventListener("wheel", event => { event.preventDefault(); zoom(event.deltaY < 0 ? .85 : 1.18, event.clientX, event.clientY); }, { passive: false });
+    document.getElementById("zoomIn").addEventListener("click", () => zoom(.8));
+    document.getElementById("zoomOut").addEventListener("click", () => zoom(1.25));
+    document.getElementById("resetZoom").addEventListener("click", () => { view = { x: 0, y: 0, w: 1000, h: 560 }; applyView(); });
+    document.querySelectorAll(".mode").forEach(button => button.addEventListener("click", () => {
+      selectedMode = button.dataset.mode;
+      document.querySelectorAll(".mode").forEach(item => item.classList.toggle("selected", item === button));
+      setStatus(selectedMode + " mode selected. Host or join to play with a friend.");
+    }));
+    document.getElementById("hostBtn").addEventListener("click", hostGame);
+    document.getElementById("joinBtn").addEventListener("click", () => {
+      if (!gameStarted) {
+        setStatus("Choose a starting country before joining a game.");
+        return;
+      }
+      setHostMode(false);
+      if (signalRole === "join-answer") return;
+      showSignal("join-offer", "Paste the host's connection code", "Ask the host to send you their connection code.", "Create answer");
+      document.getElementById("signalText").readOnly = false;
+      document.getElementById("signalText").value = "";
+      document.getElementById("copyBtn").textContent = "Copy code";
+      setStatus("Ready to join a " + selectedMode + " game.");
+    });
+    document.getElementById("signalAction").addEventListener("click", () => {
+      if (signalRole === "host-answer") completeHost();
+      else if (signalRole === "join-offer") joinGame();
+    });
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById("signalText").value);
+        document.getElementById("copyBtn").textContent = "Copied!";
+      } catch (error) {
+        setStatus("Couldn't copy automatically. Select and copy the code manually.", true);
+      }
+    });
+    loadWorldMap();
+  </script>
+</body>
+</html>
